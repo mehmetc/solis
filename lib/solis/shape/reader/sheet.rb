@@ -339,7 +339,8 @@ hide empty members
                     datatype = property_metadata[:datatype].strip
                     min_count = property_metadata[:cardinality][:min].strip
                     max_count = property_metadata[:cardinality][:max].strip
-                    order = property_metadata.key?(:order) && property_metadata[:order] ? property_metadata[:order]&.strip : nil
+                    order = property_metadata.key?(:order) && property_metadata[:order] ? property_metadata[:order]&.strip : 0
+                    order = order.to_i rescue 0
                     category = property_metadata.key?(:category) && property_metadata[:category] ? property_metadata[:category]&.strip : nil
                     category = category.nil? || category.empty? ? nil : category
                     labels = build_labels(property_metadata[:label], rdfs_prefix, ' ' * 17)
@@ -390,7 +391,7 @@ hide empty members
 
                   groups.each do |group, category|
                     # use the per language names from _CATEGORIES when the category is referenced by any of them
-                    category_labels = categories.find { |c| c[:name].eql?(category) || c[:labels].value?(category) }&.dig(:labels)
+                    category_labels = categories.find { |c| c[:name].eql?(category)}&.dig(:labels)
                     group_label = if category_labels.nil? || category_labels.empty?
                                     %(#{rdfs_prefix}:label "#{category}")
                                   else
@@ -399,6 +400,7 @@ hide empty members
                     out += %(
 #{graph_prefix}:#{group}
 	a #{shacl_prefix}:PropertyGroup ;
+  sh:name "#{category}" ;
 	#{group_label} .
 
 )
@@ -796,9 +798,8 @@ hide empty members
           categories = []
           if sheet_data.is_a?(Hash) && sheet_data.key?('_CATEGORIES')
             categories = sheet_data['_CATEGORIES'].map do |c|
-              labels = parse_labels(c, 'name')
-              name = c['name'].to_s.strip
-              name = labels.values.first.to_s if name.empty?
+              labels = parse_labels(c, 'label')
+              name = parse_labels(c, 'name').values.first.to_s.strip
               next if name.empty?
 
               { name: name, labels: labels }

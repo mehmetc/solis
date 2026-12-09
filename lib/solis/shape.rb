@@ -170,7 +170,7 @@ module Solis
 
           {
             uri: group,
-            name: group.to_s.split(%r{[/#]}).last.to_s.gsub(/Group$/, ''),
+            name: name_of(graph, group), #group.to_s.split(%r{[/#]}).last.to_s.gsub(/Group$/, ''),
             label: labels_of(graph, group)
           }
         end

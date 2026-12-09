@@ -429,7 +429,7 @@ values ?s {<#{self.graph_id}>}
     end
 
     def graph_id
-      "#{self.class.graph_name}#{tableized_class_name(self)}/#{self.id}"
+      "#{self.class.graph_name}#{tableized_class_name(self)}/#{self.class.normalize_id(self.id)}"
     end
 
     def is_referenced?(sparql)
@@ -512,6 +512,14 @@ values ?s {<#{self.graph_id}>}
       Set.new(results.map { |r| r[:s].to_s })
     end
 
+    # Reduce a full entity IRI to its local id (last path segment). Entity URIs are
+    # always built as "<graph_name><class>/<id>", so an id that is itself an IRI
+    # would otherwise produce a doubled prefix ("…/onderwerpen/https://…/onderwerpen/x").
+    def self.normalize_id(id)
+      return id unless id.is_a?(String) || id.is_a?(RDF::URI)
+      id.to_s =~ /^https?:\/\// ? id.to_s.split('/').last : id
+    end
+
     def self.make_id_for(model)
       id = model.instance_variable_get("@id")
       if id.nil? || (id.is_a?(String) && id&.empty?)
@@ -519,7 +527,7 @@ values ?s {<#{self.graph_id}>}
         LOGGER.info("ID(#{id}) generated for #{self.name}") if ConfigFile[:debug]
         model.instance_variable_set("@id", id)
       elsif id.to_s =~ /^https?:\/\//
-        id = id.to_s.split('/').last
+        id = normalize_id(id)
         LOGGER.info("ID(#{id}) normalised for #{self.name}") if ConfigFile[:debug]
         model.instance_variable_set("@id", id)
       end
@@ -745,7 +753,7 @@ values ?s {<#{self.graph_id}>}
       return cache[cache_key] = nil if subclass_names.empty?
 
       graph_name = stub.class.graph_name
-      candidates = ([base_name] + subclass_names).uniq.map { |name| "#{graph_name}#{name.tableize}/#{stub.id}" }
+      candidates = ([base_name] + subclass_names).uniq.map { |name| "#{graph_name}#{name.tableize}/#{self.class.normalize_id(stub.id)}" }
       values = candidates.map { |u| "<#{u}>" }.join(' ')
       result = sparql.query("SELECT ?s WHERE { VALUES ?s { #{values} } . ?s ?p ?o } LIMIT 1")
       uri = result.first && result.first[:s] && result.first[:s].to_s
@@ -833,7 +841,7 @@ values ?s {<#{self.graph_id}>}
         class_name = entity_or_class.class.name
         id = entity_id || entity_or_class.id
       end
-      RDF::URI("#{self.class.graph_name}#{class_name.tableize}/#{id}")
+      RDF::URI("#{self.class.graph_name}#{class_name.tableize}/#{self.class.normalize_id(id)}")
     end
 
     # Delete orphaned entities that are no longer referenced.
@@ -979,7 +987,7 @@ values ?s {<#{self.graph_id}>}
           if deep && !shallow_stub?(d) && hierarchy.none? { |s| s.start_with?("#{d.class.name}(") }
             d = serialize_entity(graph, d, deep, visited, hierarchy)
           else
-            d = "#{self.class.graph_name}#{d.class.name.tableize}/#{d.id}"
+            d = "#{self.class.graph_name}#{d.class.name.tableize}/#{self.class.normalize_id(d.id)}"
           end
         end
 
